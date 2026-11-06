@@ -6,7 +6,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR"
 
-PYTHON_BIN="/Users/bigstone/My_SideProject/Server_Manager/venv/bin/python"
+PYTHON_BIN="/Users/bigstone/My_SideProject/server_manager/venv/bin/python"
 if [ ! -x "$PYTHON_BIN" ]; then
   PYTHON_BIN="python3"
 fi
