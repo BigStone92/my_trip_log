@@ -1,5 +1,8 @@
 import json
+import os
 import sqlite3
+import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -7,6 +10,11 @@ from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+
+try:
+    from backend.notion_trip_sync import reconcile_trips_and_expenses
+except ImportError:
+    from notion_trip_sync import reconcile_trips_and_expenses
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "mytriplog.db"
@@ -555,3 +563,41 @@ def sync_offline_queue(batch: SyncBatchRequest) -> Dict[str, Any]:
     snapshot = get_bootstrap_data()
     snapshot["applied_action_ids"] = applied_ids
     return snapshot
+
+
+@app.post("/api/sync/notion-reconcile")
+def sync_notion_reconcile() -> Dict[str, Any]:
+    """노션 여행 마스터·예산 DB와 로컬 SQLite(mytriplog.db)를 양방향 비교·일치화합니다."""
+    with get_conn() as conn:
+        res = reconcile_trips_and_expenses(
+            conn,
+            apply_upsert_trip,
+            apply_upsert_expense,
+            serialize_trip,
+        )
+    return {"ok": True, "result": res, "synced_at": now_iso()}
+
+
+def _midnight_notion_reconcile_loop() -> None:
+    last_day = None
+    while True:
+        try:
+            now = datetime.now()
+            today_str = now.strftime("%Y-%m-%d")
+            if now.hour == 0 and now.minute == 0 and last_day != today_str:
+                last_day = today_str
+                with get_conn() as conn:
+                    res = reconcile_trips_and_expenses(
+                        conn,
+                        apply_upsert_trip,
+                        apply_upsert_expense,
+                        serialize_trip,
+                    )
+                print(f"[MyTripLog Notion Sync 00:00] {res}", flush=True)
+        except Exception as exc:
+            print(f"[MyTripLog Notion Sync Error] {exc}", flush=True)
+        time.sleep(20)
+
+
+if os.environ.get("MYTRIPLOG_DISABLE_SCHEDULER") != "1":
+    threading.Thread(target=_midnight_notion_reconcile_loop, daemon=True).start()
