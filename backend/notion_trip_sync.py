@@ -198,7 +198,7 @@ def reconcile_trips_and_expenses(
                     token,
                     {
                         "parent": {"database_id": trip_db_id},
-                        "icon": {"type": "emoji", "emoji": lt.get("cover_emoji") or "✈️"},
+                        "icon": {"type": "external", "external": {"url": "https://api.iconify.design/lucide/plane.svg?color=%23808080"}},
                         "properties": props,
                     },
                 )
@@ -314,7 +314,7 @@ def reconcile_trips_and_expenses(
                     token,
                     {
                         "parent": {"database_id": expense_db_id},
-                        "icon": {"type": "emoji", "emoji": "💳"},
+                        "icon": {"type": "external", "external": {"url": "https://api.iconify.design/lucide/credit-card.svg?color=%23808080"}},
                         "properties": props,
                     },
                 )
